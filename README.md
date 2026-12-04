@@ -41,6 +41,7 @@ The current game (with undo history) is saved in localStorage and continues afte
 - Platform adapter (`const PLATFORM = 'web'`) as in our other games; `VERSION` in `src/ui.js`.
 
 ## Versions
+- 1.0.2 (2026-12-04): How to play is wider and shorter on larger screens (2 or 3 columns, no scrolling on a laptop); on phones and short screens it is 3 pages (Rules, Controls, Deals) with Skip, Back and Next.
 - 1.0.1 (2026-11-28): fixes from the review in `review-2026-11-28/` (hint loops, draw-3 solver, stats after restart, dialogs, landscape layout, win animation, tap areas). 
 - 1.0.0 (2026-11-27): first version.
 
