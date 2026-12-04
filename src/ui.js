@@ -1,6 +1,6 @@
 const runGame = () => {
   'use strict';
-  const VERSION = '1.0.1';
+  const VERSION = '1.0.2';
   const E = KlondikeEngine;
   const el = id => document.getElementById(id);
   const doc = document.documentElement, body = document.body;
@@ -821,9 +821,28 @@ const runGame = () => {
     setPaused();
     if (was && engaged) board.focus({ preventScroll: true });
   }
-  function openHelp() { openOv('helpOv', 'helpClose'); el('helpBody').scrollTop = 0; }
+  // How to play: one panel on wide screens; on phones and short screens, three pages (Rules, Controls, Deals).
+  const helpSheet = el('helpOv').querySelector('.sheet');
+  const pagedMq = matchMedia('(max-width: 639px), (max-height: 500px), (max-width: 999px) and (max-height: 700px)');
+  let helpPage = 0;
+  (() => { let pg = 0; for (const n of el('helpBody').children) { if (n.tagName === 'H3' && n !== el('helpBody').querySelector('h3')) pg++; n.dataset.pg = pg; } })();
+  function paintHelp() {
+    const paged = pagedMq.matches;
+    helpSheet.classList.toggle('paged', paged);
+    for (let i = 0; i < 3; i++) helpSheet.classList.toggle('pg' + i, paged && helpPage === i);
+    el('helpBack').hidden = !paged;
+    el('helpBack').textContent = helpPage === 0 ? 'Skip' : 'Back';
+    el('helpDots').hidden = !paged;
+    [...el('helpDots').children].forEach((d, i) => d.classList.toggle('on', i === helpPage));
+    el('helpClose').textContent = paged && helpPage < 2 ? 'Next' : 'Play';
+    el('helpBody').scrollTop = 0;
+  }
+  pagedMq.addEventListener('change', paintHelp);
+  function closeHelp() { store.set('seenHelp', true); closeAll(); }
+  function openHelp() { helpPage = 0; paintHelp(); openOv('helpOv', 'helpClose'); }
   el('helpBtn').addEventListener('click', openHelp);
-  el('helpClose').addEventListener('click', () => { store.set('seenHelp', true); closeAll(); });
+  el('helpClose').addEventListener('click', () => { if (pagedMq.matches && helpPage < 2) { helpPage++; paintHelp(); el('helpClose').focus({ preventScroll: true }); } else closeHelp(); });
+  el('helpBack').addEventListener('click', () => { if (helpPage === 0) closeHelp(); else { helpPage--; paintHelp(); } });
   function openNew() {
     if ((busy && G && !G.won) || overlayOpen()) return;
     const inPlay = G && G.counted && !G.won;
