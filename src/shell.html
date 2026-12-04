@@ -1,0 +1,369 @@
+<!doctype html>
+<!-- Klondike Solitaire 1.0.1, an original game by WebGame.fun (MIT) -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Klondike Solitaire – free card game</title>
+<meta name="description" content="Klondike Solitaire, free in your browser: draw 1 or draw 3, solver-checked winnable deals, a daily deal, undo, hints and stats. Works on phone and desktop.">
+<meta name="theme-color" content="#123232">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='9' y='3' width='17' height='24' rx='3' transform='rotate(12 17 15)' fill='%2321405e' stroke='%23e9b949' stroke-width='1.4'/%3E%3Crect x='5' y='5' width='17' height='24' rx='3' transform='rotate(-8 13 17)' fill='%23fbfaf6'/%3E%3Cpath d='M13.5 24c0 0-6-3.9-6-8 0-2 1.5-3.3 3.2-3.3 1.3 0 2.3.8 2.8 1.9.5-1.1 1.5-1.9 2.8-1.9 1.7 0 3.2 1.3 3.2 3.3 0 4.1-6 8-6 8z' fill='%23c4203a' transform='rotate(-8 13 17)'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --spruce: #123232; --felt: #1b4542; --night: #0d2125; --card: #fbfaf6; --ink: #1a2427; --berry: #c4203a;
+    --brass: #e9b949; --aurora: #7fe0c0; --text: #eef5f1; --muted: #a2c2bb; --panel: #173634; --panel2: #1e403e;
+    --btn: #234a49; --btn-hover: #2c5a58; --line: rgba(255,255,255,.13);
+    --c0: var(--ink); --c1: var(--berry); --c2: var(--berry); --c3: var(--ink);
+    --cw: 60px; --ch: 84px;
+    font-family: ui-rounded, "SF Pro Rounded", "Nunito", "Varela Round", "Segoe UI Variable Display", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  body.four { --c2: #1f5fcf; --c3: #16803c; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body {
+    background:
+      radial-gradient(90% 55% at 50% -8%, rgba(127,224,192,.10), transparent 70%),
+      radial-gradient(120% 85% at 50% 38%, #1f4c48 0%, #173d3b 42%, var(--night) 100%);
+    background-color: var(--spruce);
+    color: var(--text);
+    display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; grid-template-columns: minmax(0, 1fr);
+    height: 100vh; height: 100dvh;
+    -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none;
+    touch-action: manipulation;
+  }
+  [hidden] { display: none !important; }
+  .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+  button { font: inherit; color: inherit; border: 0; cursor: pointer; background: var(--btn); border-radius: 12px; }
+  button:hover { background: var(--btn-hover); }
+  button:disabled { opacity: .42; cursor: default; }
+  button:disabled:hover { background: var(--btn); }
+  button:focus-visible, #board:focus-visible { outline: 2px solid var(--aurora); outline-offset: 2px; }
+  html.mouse button:focus-visible { outline: none; } /* ring only for keyboard players */
+  #board:focus { outline: none; }
+
+  header { position: relative; z-index: 2; width: 100%; max-width: calc(var(--bw, 560px) + 24px); margin: 0 auto; padding: 8px 12px 0; display: flex; flex-direction: column; gap: 7px; }
+  .titlerow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 6px; }
+  .ibs { display: flex; gap: 6px; }
+  .ibs.r { justify-self: end; }
+  h1.logo { margin: 0; line-height: 0; min-width: 0; font-size: 1rem; }
+  h1.logo svg { display: block; width: min(200px, 100%); height: auto; margin: 0 auto; overflow: visible; }
+  .ib { width: 34px; height: 34px; padding: 0; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; }
+  .ib svg { width: 18px; height: 18px; }
+  .ib, #dealChip, .sw, #autoBtn, .controls button { position: relative; }
+  .ib::before, #dealChip::before, .sw::before, .controls button::before { content: ""; position: absolute; inset: -4px; }
+  #dealChip::before { inset: -2px -4px -5px; }
+  .sw::before { inset: -8px -4px; }
+  .ib[aria-pressed="false"] { color: var(--muted); }
+  .bar { display: flex; align-items: stretch; gap: 6px; min-height: 32px; font-size: .8rem; color: var(--muted); }
+  .bar > * { background: rgba(0,0,0,.16); border-radius: 10px; padding: 5px 10px; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .bar b { color: var(--text); font-variant-numeric: tabular-nums; font-weight: 650; font-size: .9rem; }
+  #dealChip { flex: 1 1 auto; min-width: 0; justify-content: flex-start; background: rgba(0,0,0,.16); color: var(--muted); }
+  #dealChip:hover { background: rgba(0,0,0,.26); }
+  #dealTxt { overflow: hidden; text-overflow: ellipsis; }
+  .tag { display: inline-flex; align-items: center; gap: 3px; font-size: .7rem; padding: 1px 7px; border-radius: 99px; background: rgba(127,224,192,.16); color: var(--aurora); font-weight: 600; }
+  .tag svg { width: 11px; height: 11px; }
+  @media (max-width: 430px) { .tag .tw { display: none; } .tag { padding: 2px 5px; } }
+  .tag.plain { background: rgba(255,255,255,.08); color: var(--muted); }
+  .bar .num { flex: 0 0 auto; }
+  .bar .num b { min-width: 2.2em; text-align: right; }
+  .bar .ni { display: none; width: 14px; height: 14px; }
+  body.narrowwide .bar .ni { display: block; }
+  body.narrowwide .bar .num b { min-width: 0; }
+
+  main { position: relative; min-height: 0; }
+  #board { position: absolute; inset: 0; touch-action: none; overflow: hidden; }
+  #board.dragging { overflow: visible; }
+  .slot { position: absolute; left: 0; top: 0; width: var(--cw); height: var(--ch); border-radius: calc(var(--cw) * .1); background: rgba(0,0,0,.14); box-shadow: inset 0 0 0 1.5px var(--line); display: flex; align-items: center; justify-content: center; color: rgba(255,255,255,.16); }
+  .slot svg { width: 46%; height: 46%; }
+  .slot.f { color: rgba(233,185,73,.30); }
+  .slot.s svg { width: 40%; height: 40%; color: rgba(255,255,255,.34); }
+  .slot.tgt { box-shadow: inset 0 0 0 2px var(--aurora); background: rgba(127,224,192,.10); }
+  .slot.hint { animation: hintPulse .9s ease-in-out 2; }
+
+  .c { position: absolute; left: 0; top: 0; width: var(--cw); height: var(--ch); transition: transform .2s cubic-bezier(.2,.75,.3,1); will-change: transform; }
+  .c .in { position: absolute; inset: 0; border-radius: calc(var(--cw) * .1); background: var(--card); box-shadow: 0 0 0 .5px rgba(0,0,0,.35), 0 1px 3px rgba(0,0,0,.32); overflow: hidden; }
+  .c svg { display: block; width: 100%; height: 100%; }
+  .c.s0 .in { color: var(--c0); } .c.s1 .in { color: var(--c1); } .c.s2 .in { color: var(--c2); } .c.s3 .in { color: var(--c3); }
+  .c.down .in {
+    background-color: #21405e;
+    background-image:
+      radial-gradient(circle at 50% 50%, rgba(127,224,192,.34) 0 7%, transparent 8%),
+      repeating-linear-gradient(120deg, rgba(255,255,255,.055) 0 3px, transparent 3px 9px),
+      repeating-linear-gradient(60deg, rgba(0,0,0,.10) 0 3px, transparent 3px 9px);
+    box-shadow: inset 0 0 0 calc(var(--cw) * .05) #21405e, inset 0 0 0 calc(var(--cw) * .05 + 1px) rgba(233,185,73,.75), 0 0 0 .5px rgba(0,0,0,.45), 0 1px 3px rgba(0,0,0,.32);
+  }
+  .c.down svg { visibility: hidden; }
+  .c.drag { transition: none; }
+  .c.drag .in { box-shadow: 0 0 0 .5px rgba(0,0,0,.35), 0 10px 22px rgba(0,0,0,.42); }
+  .c.sel .in, .c.hint .in { box-shadow: 0 0 0 2px var(--aurora), 0 0 14px rgba(127,224,192,.55); }
+  .c.hint .in { animation: hintPulse .9s ease-in-out 2; }
+  .c.flip .in { animation: flipIn .24s ease-out; }
+  .c.shake .in { animation: shake .3s ease-in-out; }
+  .c.tgt .in { box-shadow: 0 0 0 2px var(--aurora), 0 1px 3px rgba(0,0,0,.32); }
+  body.dealing .c { transition-duration: .32s; }
+  .c.cheer .in { animation: cheer .9s ease-in-out both; }
+  @keyframes cheer { 0%, 100% { transform: none; } 45% { transform: scale(1.05); box-shadow: 0 0 0 2px var(--brass), 0 0 18px rgba(233,185,73,.7); } }
+  @keyframes flipIn { 0% { transform: scaleX(.05); } 100% { transform: scaleX(1); } }
+  @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+  @keyframes hintPulse { 0%, 100% { filter: none; } 50% { filter: brightness(1.12) drop-shadow(0 0 6px rgba(127,224,192,.9)); } }
+
+  #kcur { position: absolute; left: 0; top: 0; border-radius: 10px; box-shadow: 0 0 0 3px var(--aurora); pointer-events: none; z-index: 4000; display: none; transition: transform .12s, width .12s, height .12s; }
+  html:not(.mouse) #board:focus #kcur.on { display: block; }
+  #kcur.hold { box-shadow: 0 0 0 3px var(--brass); }
+  #fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 4500; }
+  #autoBtn { position: absolute; z-index: 4200; left: 50%; bottom: 14px; transform: translateX(-50%); min-height: 44px; padding: 10px 18px; border-radius: 99px; background: var(--aurora); color: #0f2b2a; font-weight: 700; box-shadow: 0 6px 20px rgba(0,0,0,.35); display: flex; gap: 8px; align-items: center; }
+  #autoBtn:hover { background: #9aead0; }
+  #autoBtn svg { width: 18px; height: 18px; }
+
+  .controls { display: flex; justify-content: center; gap: 8px; padding: 6px 12px 8px; }
+  .controls button { position: relative; height: 44px; min-width: 64px; padding: 0 14px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; font-size: .9rem; font-weight: 600; }
+  .controls svg { width: 19px; height: 19px; flex: 0 0 auto; }
+  .controls button.armed { background: #7a3b2c; }
+  .badge { position: absolute; top: -5px; right: -5px; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 99px; background: var(--brass); color: #2b2205; font-size: .68rem; font-weight: 800; line-height: 19px; text-align: center; box-shadow: 0 1px 3px rgba(0,0,0,.4); }
+  @media (max-width: 380px) { .controls { gap: 6px; padding-left: 8px; padding-right: 8px; } .controls button { padding: 0 10px; min-width: 0; flex: 1 1 0; font-size: .84rem; gap: 5px; } .controls svg { width: 17px; height: 17px; } .bar { font-size: .74rem; } .bar > * { padding: 5px 7px; } }
+  @media (max-width: 430px) { .dl { display: none; } }
+  @media (max-width: 339px) { .controls .lbl { display: none; } }
+
+  footer { font-size: .74rem; color: var(--muted); padding: 0 16px 9px; text-align: center; }
+  footer a { color: var(--brass); text-decoration: none; }
+  footer a:hover { text-decoration: underline; }
+  @media (max-height: 560px) { footer { display: none; } }
+
+  /* wide screens: one header row, stock and foundations at the sides */
+  body.wide header { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; gap: 10px; max-width: max(calc(var(--bw, 900px) + 24px), min(100vw, 1100px)); padding-top: 6px; }
+  body.wide .titlerow { display: contents; }
+  body.wide .ibs.l { grid-column: 1; grid-row: 1; } body.wide h1.logo { grid-column: 2; grid-row: 1; } body.wide .bar { grid-column: 3; grid-row: 1; justify-self: center; } body.wide .ibs.r { grid-column: 4; grid-row: 1; }
+  body.wide h1.logo svg { width: clamp(150px, 17vw, 220px); }
+  body.wide #dealChip { flex: 0 1 auto; }
+  body.wide .bar { min-width: 0; }
+  body.narrowwide header { gap: 6px; padding-left: 8px; padding-right: 8px; }
+  body.narrowwide h1.logo svg { width: clamp(104px, 17vw, 150px); }
+  body.narrowwide .bar { gap: 4px; }
+  body.narrowwide .bar > * { padding: 5px 7px; }
+  body.narrowwide .dl, body.narrowwide .nl { display: none; }
+  body.narrowwide .ib { width: 32px; height: 32px; }
+  body.narrowwide .ibs { gap: 4px; }
+  @media (max-width: 620px) { body.narrowwide h1.logo svg { width: 92px; } body.narrowwide .tag .tw { display: none; } body.narrowwide header { gap: 4px; } }
+  @media (max-height: 420px) { body.wide .controls { padding-top: 3px; padding-bottom: 4px; } body.wide .controls button { height: 40px; } }
+
+  .overlay { position: fixed; inset: 0; z-index: 7000; display: none; padding: 14px; overflow: auto; background: rgba(5,16,18,.58); }
+  .overlay.show { display: flex; }
+  .sheet { margin: auto; width: 100%; max-width: 340px; background: var(--panel); border-radius: 18px; padding: 18px 18px 16px; box-shadow: 0 18px 50px rgba(0,0,0,.5), inset 0 0 0 1px rgba(255,255,255,.06); max-height: 100%; display: flex; flex-direction: column; }
+  .sheet h2 { margin: 0 0 10px; font-size: 1.3rem; font-weight: 700; letter-spacing: .005em; }
+  .sheet p { margin: 0 0 10px; line-height: 1.45; font-size: .92rem; color: #d6e6e1; }
+  .sheet .row { display: flex; gap: 8px; margin-top: 12px; }
+  .sheet .row button { flex: 1 1 0; height: 44px; font-weight: 650; }
+  button.primary { background: var(--aurora); color: #0f2b2a; }
+  button.primary:hover { background: #9aead0; }
+  .scroll { overflow-y: auto; min-height: 0; margin: 0 -6px; padding: 0 6px; overscroll-behavior: contain; }
+  .help h3 { font-size: .98rem; margin: 12px 0 5px; color: var(--brass); font-weight: 700; }
+  .help ul { margin: 0 0 6px; padding-left: 18px; font-size: .9rem; line-height: 1.45; color: #d6e6e1; }
+  .help li { margin-bottom: 3px; }
+  kbd { font: inherit; font-size: .78rem; background: rgba(255,255,255,.1); border-radius: 5px; padding: 1px 6px; color: var(--text); white-space: nowrap; }
+  .opt { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: .94rem; }
+  .opt small { display: block; color: var(--muted); font-size: .76rem; margin-top: 2px; }
+  .seg { display: flex; background: rgba(0,0,0,.2); border-radius: 10px; padding: 3px; gap: 3px; }
+  .seg button { white-space: nowrap; background: transparent; padding: 6px 12px; border-radius: 8px; font-size: .86rem; font-weight: 600; color: var(--muted); }
+  .seg button[aria-checked="true"] { background: var(--btn-hover); color: var(--text); }
+  .sw { width: 46px; height: 28px; border-radius: 99px; background: rgba(0,0,0,.3); position: relative; flex: 0 0 auto; }
+  .sw::after { content: ""; position: absolute; top: 4px; left: 4px; width: 20px; height: 20px; border-radius: 50%; background: #8aa6a0; transition: transform .15s, background .15s; }
+  .sw[aria-checked="true"] { background: rgba(127,224,192,.35); }
+  .sw[aria-checked="true"]::after { transform: translateX(18px); background: var(--aurora); }
+  .note { font-size: .8rem; color: var(--muted); margin-top: 8px; min-height: 1.1em; }
+  table.st { width: 100%; border-collapse: collapse; font-size: .9rem; font-variant-numeric: tabular-nums; }
+  table.st th, table.st td { padding: 6px 4px; text-align: right; border-bottom: 1px solid var(--line); }
+  table.st th:first-child, table.st td:first-child { text-align: left; color: var(--muted); font-weight: 500; }
+  table.st thead th { color: var(--brass); font-weight: 650; }
+  .deal-in { display: flex; gap: 8px; margin-top: 10px; }
+  .deal-in input { flex: 1 1 auto; min-width: 0; height: 44px; border-radius: 12px; border: 0; background: rgba(0,0,0,.25); color: var(--text); font: inherit; padding: 0 12px; font-variant-numeric: tabular-nums; }
+  .deal-in input:focus { outline: 2px solid var(--aurora); }
+  .stack { display: flex; flex-direction: column; gap: 8px; }
+  .stack button { height: 46px; font-weight: 650; display: flex; align-items: center; justify-content: space-between; padding: 0 14px; }
+  .stack button small { color: var(--muted); font-weight: 500; font-size: .78rem; }
+  .stack button.primary small { color: #24504a; }
+
+  #winOv { background: rgba(5,16,18,.42); }
+  #winOv .sheet { text-align: center; max-width: 310px; animation: rise .35s ease-out both; }
+  @keyframes rise { from { transform: translateY(14px); opacity: 0; } to { transform: none; opacity: 1; } }
+  .suitrow { display: flex; justify-content: center; gap: 10px; margin: 0 0 6px; color: var(--brass); }
+  .suitrow svg { width: 20px; height: 20px; }
+  .wsub { color: var(--muted); font-size: .86rem; margin: -4px 0 12px; }
+  .wstats { display: flex; justify-content: center; gap: 10px; }
+  .wstats > div { flex: 1 1 0; background: rgba(0,0,0,.18); border-radius: 12px; padding: 8px 6px; }
+  .wstats small { display: block; color: var(--muted); font-size: .76rem; }
+  .wstats b { font-size: 1.35rem; font-variant-numeric: tabular-nums; }
+  .newbest { display: inline-block; margin-top: 5px; font-size: .68rem; font-weight: 700; color: #2b2205; background: var(--brass); padding: 1px 7px; border-radius: 99px; }
+  .wline { font-size: .86rem; color: #d6e6e1; margin-top: 10px; min-height: 1.2em; }
+
+  .toast { position: absolute; left: 50%; bottom: 12px; transform: translate(-50%, 8px); z-index: 6000; background: #0f2423; color: var(--text); padding: 8px 14px; border-radius: 12px; font-size: .88rem; box-shadow: 0 8px 24px rgba(0,0,0,.4), inset 0 0 0 1px rgba(127,224,192,.25); opacity: 0; pointer-events: none; transition: opacity .18s, transform .18s; max-width: calc(100% - 24px); text-align: center; }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  @media (max-height: 440px) {
+    .overlay { padding: 8px; }
+    .sheet { padding: 12px 16px 12px; }
+    .sheet h2 { font-size: 1.12rem; margin-bottom: 6px; }
+    .sheet .row { margin-top: 8px; }
+    .sheet .row button { height: 40px; }
+    .suitrow { display: none; }
+    .wsub { margin-bottom: 8px; }
+    .wstats b { font-size: 1.1rem; }
+    .wline { margin-top: 6px; }
+  }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+  body.nomotion *, body.nomotion *::before, body.nomotion *::after { animation: none !important; transition: none !important; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="su0" viewBox="0 0 32 32"><path fill="currentColor" d="M16 2.2C13 6 3 12.4 3 19.2c0 3.8 2.8 6.4 6.2 6.4 2.4 0 4.4-1.2 5.6-3-.4 3.4-1.6 5.6-3.9 7.4h10.2c-2.3-1.8-3.5-4-3.9-7.4 1.2 1.8 3.2 3 5.6 3 3.4 0 6.2-2.6 6.2-6.4C29 12.4 19 6 16 2.2z"/></symbol>
+    <symbol id="su1" viewBox="0 0 32 32"><path fill="currentColor" d="M16 29.2S2.4 20.6 2.4 10.8C2.4 6.2 5.6 3 9.6 3c2.9 0 5.2 1.7 6.4 4.2C17.2 4.7 19.5 3 22.4 3c4 0 7.2 3.2 7.2 7.8 0 9.8-13.6 18.4-13.6 18.4z"/></symbol>
+    <symbol id="su2" viewBox="0 0 32 32"><path fill="currentColor" d="M16 1.6Q21.4 9.4 28.2 16 21.4 22.6 16 30.4 10.6 22.6 3.8 16 10.6 9.4 16 1.6z"/></symbol>
+    <symbol id="su3" viewBox="0 0 32 32"><g fill="currentColor"><circle cx="16" cy="8.6" r="6.3"/><circle cx="8.4" cy="18" r="6.3"/><circle cx="23.6" cy="18" r="6.3"/><circle cx="16" cy="16.4" r="3.6"/><path d="M14.4 17.5c-.1 5.6-1.5 9.4-4.4 12.5h12c-2.9-3.1-4.3-6.9-4.4-12.5z"/></g></symbol>
+    <symbol id="i-redo" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M19 12a7 7 0 1 1-2.05-4.95M19 4v4h-4"/></symbol>
+  </defs>
+</svg>
+<header>
+  <div class="titlerow">
+    <div class="ibs l">
+      <button class="ib" id="helpBtn" title="How to play" aria-label="How to play"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.1-2.4 3.6"/><path d="M12 17.2v.01" stroke-width="2.8"/></svg></button>
+      <button class="ib" id="statsBtn" title="Statistics" aria-label="Statistics"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20v-6M12 20V5M19 20v-10"/></svg></button>
+    </div>
+    <h1 class="logo" id="title" aria-label="Klondike Solitaire">Klondike Solitaire</h1>
+    <div class="ibs r">
+      <button class="ib" id="soundBtn" title="Sound on or off" aria-label="Sound" aria-pressed="true"></button>
+      <button class="ib" id="setBtn" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg></button>
+      <button class="ib" id="fsBtn" title="Full screen" aria-label="Full screen" hidden></button>
+    </div>
+  </div>
+  <div class="bar">
+    <button id="dealChip" title="Choose a deal" aria-label="Deal. Choose a new deal"><span id="dealTxt">Deal</span><span class="tag" id="winTag" hidden>Winnable</span></button>
+    <div class="num"><span class="nl">Moves</span><svg class="ni" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10M7 7l3-3M7 7l3 3M17 17H7M17 17l-3-3M17 17l-3 3"/></svg><b id="moves" aria-label="Moves">0</b></div>
+    <div class="num"><span class="nl">Time</span><svg class="ni" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M10 2h4"/></svg><b id="time" aria-label="Time">0:00</b></div>
+  </div>
+</header>
+<main id="main">
+  <div id="board" tabindex="0" role="application" aria-roledescription="card table" aria-label="Klondike table. Arrow keys move, Enter or Space picks up and puts down, A sends a card to the best place, D draws, U or Z undoes, H gives a hint, N starts a new game, Escape cancels.">
+    <div id="kcur"></div>
+    <canvas id="fx" aria-hidden="true"></canvas>
+    <button id="autoBtn" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l4 4 10-10"/></svg>Finish for me</button>
+  </div>
+  <div class="overlay" id="winOv" role="dialog" aria-modal="true" aria-labelledby="winTitle">
+    <div class="sheet">
+      <div class="suitrow" aria-hidden="true"><svg><use href="#su0"/></svg><svg><use href="#su1"/></svg><svg><use href="#su2"/></svg><svg><use href="#su3"/></svg></div>
+      <h2 id="winTitle">You won</h2>
+      <p class="wsub" id="winSub"></p>
+      <div class="wstats">
+        <div><small>Time</small><b id="wTime">0:00</b><br><span class="newbest" id="bestT" hidden>New best</span></div>
+        <div><small>Moves</small><b id="wMoves">0</b><br><span class="newbest" id="bestM" hidden>New best</span></div>
+      </div>
+      <p class="wline" id="winLine"></p>
+      <div class="row"><button id="winDaily">Daily deal</button><button class="primary" id="winNew">New game</button></div>
+    </div>
+  </div>
+  <div class="overlay" id="helpOv" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+    <div class="sheet help">
+      <h2 id="helpTitle">How to play</h2>
+      <div class="scroll" id="helpBody">
+        <p>Move every card up to the four foundations, one suit each, from ace to king.</p>
+        <h3>Rules</h3>
+        <ul>
+          <li>On the seven columns, build down one rank at a time in alternating colours: a red 9 on a black 10.</li>
+          <li>You can move a face-up run as one piece. A face-down card turns over when it is uncovered.</li>
+          <li>Only a king (or a run that starts with a king) can go into an empty column.</li>
+          <li>Tap the stock to draw 1 card (or 3, in Settings). The top card of the waste can be played. When the stock is empty, tap it to turn the waste back over, as often as you like.</li>
+        </ul>
+        <h3>Controls</h3>
+        <ul>
+          <li><b>Tap or click</b> a card to send it to the best place: a foundation first, then a column. A double tap is fine too: the second tap is ignored.</li>
+          <li><b>Drag</b> a card or a run and drop it where you want it.</li>
+          <li><b>Hint</b> shows a useful move. <b>Undo</b> has no limit (after a reload, the last 2000 moves). <b>Finish for me</b> appears once every card on the table is face up.</li>
+          <li>Keys: <kbd>Arrows</kbd> move, <kbd>Enter</kbd> or <kbd>Space</kbd> pick up and put down, <kbd>A</kbd> best place, <kbd>D</kbd> draw, <kbd>U</kbd> or <kbd>Z</kbd> undo, <kbd>H</kbd> hint, <kbd>N</kbd> new game, <kbd>Esc</kbd> cancel.</li>
+        </ul>
+        <h3>Deals</h3>
+        <ul>
+          <li>When the deal shows <b>Winnable</b>, our solver has already found a way to finish it with this draw mode.</li>
+          <li>The daily deal is the same for everyone on the same calendar date where they are. Every deal has a number, so you can replay it from the deal menu.</li>
+        </ul>
+      </div>
+      <div class="row"><button class="primary" id="helpClose">Play</button></div>
+    </div>
+  </div>
+  <div class="overlay" id="setOv" role="dialog" aria-modal="true" aria-labelledby="setTitle">
+    <div class="sheet">
+      <h2 id="setTitle">Settings</h2>
+      <div class="scroll">
+        <div class="opt"><div>Draw<small>Cards taken from the stock each time</small></div><div class="seg" role="radiogroup" aria-label="Draw"><button role="radio" id="d1" aria-checked="true">1 card</button><button role="radio" id="d3" aria-checked="false">3 cards</button></div></div>
+        <div class="opt"><div>Sound</div><button class="sw" role="switch" id="oSound" aria-checked="true" aria-label="Sound"></button></div>
+        <div class="opt"><div>Four-colour suits<small>Blue diamonds, green clubs</small></div><button class="sw" role="switch" id="oFour" aria-checked="false" aria-label="Four-colour suits"></button></div>
+        <div class="opt"><div>Left-handed layout<small>Stock on the right</small></div><button class="sw" role="switch" id="oLeft" aria-checked="false" aria-label="Left-handed layout"></button></div>
+        <div class="opt"><div>Auto-move to foundations<small>Sends cards up when nothing needs them</small></div><button class="sw" role="switch" id="oAuto" aria-checked="false" aria-label="Auto-move to foundations"></button></div>
+        <p class="note" id="setNote"></p>
+      </div>
+      <div class="row"><button class="primary" id="setClose">Done</button></div>
+    </div>
+  </div>
+  <div class="overlay" id="statsOv" role="dialog" aria-modal="true" aria-labelledby="statsTitle">
+    <div class="sheet">
+      <h2 id="statsTitle">Statistics</h2>
+      <div class="scroll">
+        <table class="st"><thead><tr><th></th><th>Draw 1</th><th>Draw 3</th></tr></thead><tbody id="statsBody"></tbody></table>
+      </div>
+      <div class="row"><button id="statsReset">Reset</button><button class="primary" id="statsClose">Close</button></div>
+    </div>
+  </div>
+  <div class="overlay" id="newOv" role="dialog" aria-modal="true" aria-labelledby="newTitle">
+    <div class="sheet">
+      <h2 id="newTitle">New game</h2>
+      <p id="newLead"></p>
+      <div class="stack">
+        <button class="primary" id="nRandom">New deal <small id="nDraw">Draw 1</small></button>
+        <button id="nDaily">Daily deal <small id="nDate"></small></button>
+      </div>
+      <form class="deal-in" id="nForm" autocomplete="off"><input id="nNum" inputmode="numeric" pattern="[0-9]*" maxlength="9" placeholder="Deal number" aria-label="Deal number"><button id="nPlay" type="submit">Play</button></form>
+      <div class="row"><button id="newClose">Keep playing</button></div>
+    </div>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div class="sr-only" id="announce" role="status" aria-live="polite"></div>
+</main>
+<div class="controls">
+  <button id="undoBtn" title="Undo (U or Z)" aria-label="Undo"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg><span class="lbl">Undo</span><span class="badge" id="undoN" hidden>0</span></button>
+  <button id="hintBtn" title="Hint (H)"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg><span class="lbl">Hint</span></button>
+  <button id="restartBtn" title="Restart this deal"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-redo"/></svg><span class="lbl">Restart</span></button>
+  <button id="newBtn" title="New game (N)"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="11" height="15" rx="2"/><path d="M19 7v13a1 1 0 0 1-1 1H9"/></svg><span class="lbl">New</span></button>
+</div>
+<footer>
+  An original game by <a href="https://webgame.fun/" target="_blank" rel="noopener">WebGame.fun</a>
+</footer>
+<script id="engine">
+/*ENGINE*/
+</script>
+<script>
+// Platform layer: one codebase, one adapter per host. A build for another host rewrites the next line.
+const PLATFORM = 'web';
+const Platform = (() => {
+  'use strict';
+  const noop = () => {};
+  const local = {
+    getItem(k) { return localStorage.getItem(k); },
+    setItem(k, v) { localStorage.setItem(k, v); },
+    removeItem(k) { localStorage.removeItem(k); },
+  };
+  const web = {
+    name: 'web',
+    init() {},
+    storage: local,
+    showFullscreenButton: true,
+    showFooter: true,
+    gameplayStart: noop, gameplayStop: noop, happytime: noop,
+    audioMuted: () => false,
+    onAudioMutedChange: noop,
+    gameBreak(next) { next(); }, // between games (a host could show an ad here)
+  };
+  return web;
+})();
+/*UI*/
+</script>
+</body>
+</html>
